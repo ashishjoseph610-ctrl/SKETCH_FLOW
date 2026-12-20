@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SketchFlow — Browser-Based Digital Drawing & Sketching Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#09090b',
+                            900: '#121215',
+                            850: '#18181c',
+                            800: '#222228',
+                            700: '#2e2e36',
+                        },
+                        coral: {
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                        },
+                        amber: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                        },
+                        indigo: {
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Range Sliders & Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121215;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e2e36;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #2e2e36;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #f43f5e;
+            margin-top: -5px;
+            box-shadow: 0 0 10px rgba(244, 63, 94, 0.5);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        /* Canvas Background Patterns */
+        .bg-paper-light {
+            background-color: #faf9f6;
+        }
+        .bg-paper-dark {
+            background-color: #16161a;
+        }
+        .bg-paper-dots {
+            background-color: #faf9f6;
+            background-image: radial-gradient(#cbd5e1 1.5px, transparent 1.5px);
+            background-size: 20px 20px;
+        }
+
+        /* Subtle Studio Grid Background for Hero */
+        .hero-grid {
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        }
+
+        /* Custom Cursor for Canvas */
+        #drawing-canvas {
+            touch-action: none;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body class="bg-studio-950 text-zinc-100 font-sans antialiased selection:bg-coral-500/30 selection:text-coral-200 overflow-x-hidden">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 1. Sticky Navigation Bar -->
+    <header class="sticky top-0 z-40 w-full backdrop-blur-xl bg-studio-950/80 border-b border-zinc-800/80 transition-all">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Brand Logo -->
+                <a href="#" class="flex items-center gap-2.5 group">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-coral-500 via-amber-500 to-indigo-500 p-[2px] shadow-lg shadow-coral-500/20 group-hover:shadow-coral-500/40 transition-shadow">
+                        <div class="w-full h-full bg-studio-950 rounded-[10px] flex items-center justify-center">
+                            <svg class="w-5 h-5 text-coral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+                                <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                                <path d="M2 2l7.586 7.586"></path>
+                                <circle cx="11" cy="11" r="2"></circle>
+                            </svg>
+                        </div>
+                    </div>
+                    <span class="font-bold text-xl tracking-tight text-white">Sketch<span class="text-transparent bg-clip-text bg-gradient-to-r from-coral-400 to-amber-400">Flow</span></span>
+                </a>
+
+                <!-- Desktop Navigation Links -->
+                <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
+                    <a href="#sandbox" class="hover:text-white transition-colors">Live Canvas</a>
+                    <a href="#features" class="hover:text-white transition-colors">Features</a>
+                    <a href="#gallery" class="hover:text-white transition-colors">Gallery</a>
+                    <a href="#pricing" class="hover:text-white transition-colors">Plans</a>
+                </nav>
+
+                <!-- CTA & Mobile Toggle -->
+                <div class="flex items-center gap-3">
+                    <a href="#sandbox" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-coral-500 to-amber-500 hover:from-coral-400 hover:to-amber-400 shadow-lg shadow-coral-500/25 transition-all hover:scale-[1.02] active:scale-[0.98]">
+                        <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                        Start Drawing
+                    </a>
+                    <!-- Mobile Menu Button -->
+                    <button id="mobile-menu-btn" aria-label="Toggle Menu" class="md:hidden p-2.5 rounded-xl bg-studio-850 border border-zinc-800 text-zinc-300 hover:text-white">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Dropdown Nav -->
+        <div id="mobile-menu" class="hidden md:hidden bg-studio-900 border-b border-zinc-800 px-4 pt-2 pb-5 space-y-2">
+            <a href="#sandbox" class="block px-3 py-2.5 rounded-lg text-base font-medium text-zinc-300 hover:bg-studio-800 hover:text-white">Live Canvas</a>
+            <a href="#features" class="block px-3 py-2.5 rounded-lg text-base font-medium text-zinc-300 hover:bg-studio-800 hover:text-white">Features</a>
+            <a href="#gallery" class="block px-3 py-2.5 rounded-lg text-base font-medium text-zinc-300 hover:bg-studio-800 hover:text-white">Community Gallery</a>
+            <a href="#pricing" class="block px-3 py-2.5 rounded-lg text-base font-medium text-zinc-300 hover:bg-studio-800 hover:text-white">Plans & Pricing</a>
+            <div class="pt-2">
+                <a href="#sandbox" class="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-coral-500 to-amber-500">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    Launch Studio Now
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. Hero Section -->
+    <section class="relative pt-14 pb-20 lg:pt-24 lg:pb-28 hero-grid overflow-hidden">
+        <!-- Ambient Glow Orbs -->
+        <div class="absolute top-0 left-1/4 w-96 h-96 bg-coral-500/15 rounded-full blur-[128px] pointer-events-none"></div>
+        <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-indigo-500/15 rounded-full blur-[128px] pointer-events-none"></div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center max-w-3xl mx-auto">
+                <!-- Version Badge -->
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-studio-850/90 border border-zinc-800 text-xs font-medium text-zinc-300 mb-6 shadow-inner">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>SketchFlow Engine 2.4 — Sub-4ms Brush Latency</span>
+                </div>
+
+                <!-- Headline -->
+                <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.12] mb-6">
+                    Where Raw Ideas Become <br class="hidden sm:inline" />
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-coral-400 via-amber-400 to-indigo-400">Fluid Digital Art.</span>
+                </h1>
+
+                <!-- Subtitle -->
+                <p class="text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto mb-9 leading-relaxed">
+                    A tactile, browser-based vector & raster sketching studio built for illustrators, UI designers, and visual thinkers. Zero installs, infinite canvas, instant collaboration.
+                </p>
+
+                <!-- Hero Buttons -->
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <a href="#sandbox" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl text-base font-semibold text-white bg-gradient-to-r from-coral-500 to-amber-500 hover:from-coral-400 hover:to-amber-400 shadow-xl shadow-coral-500/25 transition-all hover:-translate-y-0.5">
+                        <i data-lucide="brush" class="w-5 h-5"></i>
+                        Launch Live Studio
+                    </a>
+                    <a href="#gallery" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl text-base font-semibold text-zinc-200 bg-studio-850 hover:bg-studio-800 border border-zinc-800 transition-all">
+                        <i data-lucide="compass" class="w-5 h-5 text-indigo-400"></i>
+                        Explore Showcase
+                    </a>
+                </div>
+            </div>
+
+            <!-- Visual Studio Mockup Preview -->
+            <div class="mt-14 sm:mt-16 max-w-5xl mx-auto">
+                <div class="rounded-2xl bg-studio-900 border border-zinc-800/90 shadow-2xl shadow-black/80 overflow-hidden">
+                    <!-- Window Top Bar -->
+                    <div class="flex items-center justify-between px-4 py-3 bg-studio-850 border-b border-zinc-800">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                            <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                            <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                            <span class="ml-3 text-xs font-mono text-zinc-400">cyber_koi_concept.sketchflow</span>
+                        </div>
+                        <div class="hidden sm:flex items-center gap-3 text-xs text-zinc-400">
+                            <span class="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Vector + Raster</span>
+                            <span>100% Zoom</span>
+                        </div>
+                    </div>
+                    <!-- Mockup UI Interior -->
+                    <div class="grid grid-cols-12 min-h-[260px] sm:min-h-[340px] bg-studio-950 relative">
+                        <!-- Left Mini Tool Dock -->
+                        <div class="hidden sm:flex col-span-1 flex-col items-center py-4 gap-3 border-r border-zinc-800/70 bg-studio-900/60">
+                            <div class="p-2 rounded-lg bg-coral-500/20 text-coral-400"><i data-lucide="pen-tool" class="w-4 h-4"></i></div>
+                            <div class="p-2 rounded-lg text-zinc-500"><i data-lucide="paintbrush" class="w-4 h-4"></i></div>
+                            <div class="p-2 rounded-lg text-zinc-500"><i data-lucide="shapes" class="w-4 h-4"></i></div>
+                            <div class="p-2 rounded-lg text-zinc-500"><i data-lucide="eraser" class="w-4 h-4"></i></div>
+                            <div class="p-2 rounded-lg text-zinc-500"><i data-lucide="pipette" class="w-4 h-4"></i></div>
+                        </div>
+                        <!-- Center Artwork Stage (Custom SVG Vector Art) -->
+                        <div class="col-span-12 sm:col-span-8 flex items-center justify-center p-6 relative overflow-hidden bg-[radial-gradient(#27272a_1px,transparent_1px)] [background-size:16px_16px]">
+                            <svg viewBox="0 0 500 260" class="w-full max-w-md h-auto drop-shadow-2xl">
+                                <defs>
+                                    <linearGradient id="koiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#f43f5e" />
+                                        <stop offset="50%" stop-color="#f59e0b" />
+                                        <stop offset="100%" stop-color="#6366f1" />
+                                    </linearGradient>
+                                    <linearGradient id="ringGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="#6366f1" stop-opacity="0.2" />
+                                        <stop offset="100%" stop-color="#f43f5e" stop-opacity="0.6" />
+                                    </linearGradient>
+                                </defs>
+                                <!-- Orbiting Bezier Guides -->
+                                <circle cx="250" cy="130" r="95" fill="none" stroke="url(#ringGrad)" stroke-width="2" stroke-dasharray="6 6" />
+                                <circle cx="250" cy="130" r="65" fill="none" stroke="#3f3f46" stroke-width="1" />
+                                <!-- Stylized Abstract Brush Swirls -->
+                                <path d="M130,170 C160,70 280,50 350,110 C390,145 340,210 260,190 C190,172 170,115 230,95" fill="none" stroke="url(#koiGrad)" stroke-width="16" stroke-linecap="round" />
+                                <path d="M165,195 C210,225 320,215 375,155" fill="none" stroke="#818cf8" stroke-width="6" stroke-linecap="round" opacity="0.85" />
+                                <path d="M145,115 C180,65 265,45 325,72" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" opacity="0.9" />
+                                <!-- Vector Anchor Handles -->
+                                <line x1="130" y1="170" x2="160" y2="70" stroke="#38bdf8" stroke-width="1.5" />
+                                <circle cx="160" cy="70" r="4" fill="#09090b" stroke="#38bdf8" stroke-width="2" />
+                                <rect x="126" y="166" width="8" height="8" fill="#38bdf8" />
+                                <rect x="346" y="106" width="8" height="8" fill="#38bdf8" />
+                                <!-- Floating Accent Particles -->
+                                <circle cx="385" cy="85" r="5" fill="#fb7185" />
+                                <circle cx="115" cy="135" r="4" fill="#fbbf24" />
+                                <circle cx="290" cy="215" r="6" fill="#818cf8" />
+                            </svg>
+                            <!-- Live Collaborator Cursor Pill -->
+                            <div class="absolute bottom-4 right-6 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-600 text-white text-[11px] font-medium shadow-lg animate-bounce">
+                                <i data-lucide="mouse-pointer-2" class="w-3 h-3"></i>
+                                Maya (Inking)
+                            </div>
+                        </div>
+                        <!-- Right Layers Panel Mockup -->
+                        <div class="hidden sm:flex col-span-3 flex-col justify-between p-4 border-l border-zinc-800/70 bg-studio-900/60 text-xs">
+                            <div>
+                                <div class="font-semibold text-zinc-300 uppercase tracking-wider text-[10px] mb-3">Layers Stack</div>
+                                <div class="space-y-2">
+                                    <div class="flex items-center justify-between p-2 rounded-lg bg-studio-800 border border-coral-500/40 text-white">
+                                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-coral-500"></span> Ink Highlights</span>
+                                        <i data-lucide="eye" class="w-3.5 h-3.5 text-zinc-400"></i>
+                                    </div>
+                                    <div class="flex items-center justify-between p-2 rounded-lg bg-studio-850 text-zinc-300">
+                                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-500"></span> Vector Curves</span>
+                                        <i data-lucide="eye" class="w-3.5 h-3.5 text-zinc-400"></i>
+                                    </div>
+                                    <div class="flex items-center justify-between p-2 rounded-lg bg-studio-850 text-zinc-400">
+                                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span> Rough Pencil</span>
+                                        <i data-lucide="eye" class="w-3.5 h-3.5 text-zinc-500"></i>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="pt-3 border-t border-zinc-800 flex items-center justify-between text-zinc-400">
+                                <span>Blend: Normal</span>
+                                <span class="font-mono text-coral-400">100%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. Interactive Mini Drawing Canvas ('Live Sandbox' Section) -->
+    <section id="sandbox" class="py-16 sm:py-24 bg-studio-900/60 border-y border-zinc-800/80 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Section Header -->
+            <div class="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 text-coral-400 font-semibold text-xs uppercase tracking-wider mb-2">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        Interactive Live Sandbox
+                    </div>
+                    <h2 class="text-3xl sm:text-4xl font-bold text-white tracking-tight">Try SketchFlow Right Here</h2>
+                </div>
+                <p class="text-sm text-zinc-400 max-w-md">
+                    Pick a brush, choose your paper texture, and start sketching immediately. Your strokes render natively on HTML5 Canvas—export as PNG anytime.
+                </p>
+            </div>
+
+            <!-- Studio Workspace Container -->
+            <div id="studio-container" class="rounded-2xl bg-studio-950 border border-zinc-800 shadow-2xl overflow-hidden flex flex-col">
+                
+                <!-- Top Studio Toolbar -->
+                <div class="p-3 sm:p-4 bg-studio-900 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+                    
+                    <!-- Drawing Tools Group -->
+                    <div class="flex items-center gap-1.5 bg-studio-950 p-1.5 rounded-xl border border-zinc-800/90">
+                        <button data-tool="brush" class="tool-btn active flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-coral-500 text-white shadow-sm transition-all" title="Smooth Pen Brush">
+                            <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Pen</span>
+                        </button>
+                        <button data-tool="highlighter" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-studio-800 transition-all" title="Translucent Marker / Highlighter">
+                            <i data-lucide="highlighter" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Marker</span>
+                        </button>
+                        <button data-tool="spray" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-studio-800 transition-all" title="Airbrush Spray">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Spray</span>
+                        </button>
+                        <button data-tool="line" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-studio-800 transition-all" title="Straight Line">
+                            <i data-lucide="minus" class="w-4 h-4 -rotate-45"></i>
+                            <span class="hidden md:inline">Line</span>
+                        </button>
+                        <button data-tool="rect" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-studio-800 transition-all" title="Rectangle Shape">
+                            <i data-lucide="square" class="w-4 h-4"></i>
+                            <span class="hidden md:inline">Box</span>
+                        </button>
+                        <button data-tool="eraser" class="tool-btn flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-studio-800 transition-all" title="Eraser">
+                            <i data-lucide="eraser" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Eraser</span>
+                        </button>
+                    </div>
+
+                    <!-- Paper / Canvas Theme Toggle -->
+                    <div class="flex items-center gap-1.5 bg-studio-950 p-1.5 rounded-xl border border-zinc-800/90">
+                        <span class="text-[11px] font-medium text-zinc-500 px-2 hidden lg:inline">Paper:</span>
+                        <button data-bg="dark" class="bg-btn active px-2.5 py-1.5 rounded-lg text-xs font-medium bg-studio-800 text-white border border-zinc-700 transition-all" title="Dark Slate Canvas">
+                            Dark
+                        </button>
+                        <button data-bg="light" class="bg-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition-all" title="Warm Light Paper">
+                            Light
+                        </button>
+                        <button data-bg="dots" class="bg-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition-all" title="Dot Grid Paper">
+                            Dot Grid
+                        </button>
+                    </div>
+
+                    <!-- Actions: Undo, Clear, Download PNG -->
+                    <div class="flex items-center gap-2">
+                        <button id="undo-btn" class="p-2.5 rounded-xl bg-studio-850 hover:bg-studio-800 border border-zinc-800 text-zinc-300 hover:text-white transition-all disabled:opacity-40" title="Undo Last Stroke (Ctrl+Z)">
+                            <i data-lucide="undo-2" class="w-4 h-4"></i>
+                        </button>
+                        <button id="clear-btn" class="px-3 py-2 rounded-xl bg-studio-850 hover:bg-rose-950/60 border border-zinc-800 hover:border-rose-500/40 text-zinc-300 hover:text-rose-300 text-xs font-medium flex items-center gap-1.5 transition-all" title="Clear Canvas">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Clear</span>
+                        </button>
+                        <button id="download-btn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-600/20 transition-all" title="Export Artwork as PNG">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Export PNG</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Secondary Properties Bar: Colors, Brush Size & Opacity -->
+                <div class="px-4 py-3 bg-studio-900/70 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-4">
+                    <!-- Color Swatches + Picker -->
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-medium text-zinc-400 mr-1">Ink:</span>
+                        <button data-color="#f43f5e" class="color-swatch w-6 h-6 rounded-full bg-[#f43f5e] ring-2 ring-offset-2 ring-offset-studio-900 ring-white scale-110 transition-transform" aria-label="Coral Red"></button>
+                        <button data-color="#fbbf24" class="color-swatch w-6 h-6 rounded-full bg-[#fbbf24] hover:scale-110 transition-transform" aria-label="Amber Gold"></button>
+                        <button data-color="#34d399" class="color-swatch w-6 h-6 rounded-full bg-[#34d399] hover:scale-110 transition-transform" aria-label="Emerald"></button>
+                        <button data-color="#38bdf8" class="color-swatch w-6 h-6 rounded-full bg-[#38bdf8] hover:scale-110 transition-transform" aria-label="Sky Cyan"></button>
+                        <button data-color="#818cf8" class="color-swatch w-6 h-6 rounded-full bg-[#818cf8] hover:scale-110 transition-transform" aria-label="Electric Indigo"></button>
+                        <button data-color="#f472b6" class="color-swatch w-6 h-6 rounded-full bg-[#f472b6] hover:scale-110 transition-transform" aria-label="Pink"></button>
+                        <button data-color="#ffffff" class="color-swatch w-6 h-6 rounded-full bg-white border border-zinc-600 hover:scale-110 transition-transform" aria-label="Pure White"></button>
+                        <button data-color="#18181b" class="color-swatch w-6 h-6 rounded-full bg-zinc-900 border border-zinc-600 hover:scale-110 transition-transform" aria-label="Charcoal Black"></button>
+                        
+                        <!-- Custom Color Input -->
+                        <label class="relative flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-tr from-coral-500 via-amber-400 to-indigo-500 p-[2px] cursor-pointer ml-1" title="Custom Color Picker">
+                            <input type="color" id="custom-color-picker" value="#f43f5e" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+                            <span class="w-full h-full rounded-full bg-studio-900 flex items-center justify-center text-white">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            </span>
+                        </label>
+                    </div>
+
+                    <!-- Sliders: Size & Opacity -->
+                    <div class="flex items-center gap-6 flex-wrap">
+                        <!-- Brush Size -->
+                        <div class="flex items-center gap-2.5">
+                            <label for="brush-size" class="text-xs font-medium text-zinc-400 flex items-center gap-1.5">
+                                <i data-lucide="circle-dot" class="w-3.5 h-3.5 text-coral-400"></i>
+                                Size
+                            </label>
+                            <input type="range" id="brush-size" min="1" max="60" value="6" class="w-24 sm:w-28">
+                            <span id="brush-size-val" class="text-xs font-mono text-zinc-300 w-7 text-right">6px</span>
+                        </div>
+
+                        <!-- Opacity -->
+                        <div class="flex items-center gap-2.5">
+                            <label for="brush-opacity" class="text-xs font-medium text-zinc-400 flex items-center gap-1.5">
+                                <i data-lucide="droplet" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                Opacity
+                            </label>
+                            <input type="range" id="brush-opacity" min="10" max="100" value="100" class="w-24 sm:w-28">
+                            <span id="brush-opacity-val" class="text-xs font-mono text-zinc-300 w-9 text-right">100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Drawing Canvas Wrapper -->
+                <div id="canvas-wrapper" class="relative w-full h-[420px] sm:h-[520px] bg-paper-dark transition-colors duration-200 overflow-hidden select-none">
+                    <canvas id="drawing-canvas" class="block w-full h-full"></canvas>
+                    
+                    <!-- Floating Status Pill -->
+                    <div class="absolute bottom-3 left-4 pointer-events-none flex items-center gap-3 px-3 py-1.5 rounded-lg bg-studio-950/75 backdrop-blur-md border border-zinc-800/80 text-[11px] font-mono text-zinc-400">
+                        <span id="active-tool-label" class="text-coral-400 font-semibold uppercase">PEN</span>
+                        <span>•</span>
+                        <span id="cursor-coords">X: 0, Y: 0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. Features Grid -->
+    <section id="features" class="py-20 sm:py-28 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-2xl mx-auto mb-16">
+                <span class="text-indigo-400 font-semibold text-xs uppercase tracking-wider">Engineered for Flow</span>
+                <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2 mb-4 tracking-tight">Everything You Need in a Pro Sketchbook</h2>
+                <p class="text-zinc-400 text-sm sm:text-base">
+                    Designed to remove technical friction so you stay immersed in line weight, color harmony, and composition.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Feature 1 -->
+                <div class="p-6 rounded-2xl bg-studio-900/70 border border-zinc-800/80 hover:border-coral-500/40 transition-all group">
+                    <div class="w-12 h-12 rounded-xl bg-coral-500/10 border border-coral-500/20 flex items-center justify-center text-coral-400 mb-5 group-hover:scale-110 transition-transform">
+                        <i data-lucide="feather" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-white mb-2">Pressure-Sensitive Brushes</h3>
+                    <p class="text-sm text-zinc-400 leading-relaxed">
+                        Full Apple Pencil, Wacom, and Huion tilt & pressure curve support with real-time stroke stabilization for buttery-smooth line art.
+                    </p>
+                </div>
+
+                <!-- Feature 2 -->
+                <div class="p-6 rounded-2xl bg-studio-900/70 border border-zinc-800/80 hover:border-indigo-500/40 transition-all group">
+                    <div class="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 mb-5 group-hover:scale-110 transition-transform">
+                        <i data-lucide="layers" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-white mb-2">Infinite Layers & Blending</h3>
+                    <p class="text-sm text-zinc-400 leading-relaxed">
+                        Organize complex illustrations with unlimited layer groups, clipping masks, alpha lock, and 24 industry-standard blend modes.
+                    </p>
+                </div>
+
+                <!-- Feature 3 -->
+                <div class="p-6 rounded-2xl bg-studio-900/70 border border-zinc-800/80 hover:border-amber-500/40 transition-all group">
+                    <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 mb-5 group-hover:scale-110 transition-transform">
+                        <i data-lucide="users" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-white mb-2">Real-Time Multiplayer Jam</h3>
+                    <p class="text-sm text-zinc-400 leading-relaxed">
+                        Share a single link to sketch together live on the same canvas with sub-30ms cursor sync—ideal for art direction and draw-alongs.
+                    </p>
+                </div>
+
+                <!-- Feature 4 -->
+                <div class="p-6 rounded-2xl bg-studio-900/70 border border-zinc-800/80 hover:border-emerald-500/40 transition-all group">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-5 group-hover:scale-110 transition-transform">
+                        <i data-lucide="file-output" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-white mb-2">Cloud Sync & Pro Exports</h3>
+                    <p class="text-sm text-zinc-400 leading-relaxed">
+                        Auto-saved to your encrypted cloud workspace. Export lossless PNG, crisp SVG vectors, or layered PSD files ready for Photoshop.
+                    </p>
+                </div>
+
+                <!-- Feature 5 -->
+                <div class="p-6 rounded-2xl bg-studio-900/70 border border-zinc-800/80 hover:border-pink-500/40 transition-all group">
+                    <div class="w-12 h-12 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 mb-5 group-hover:scale-110 transition-transform">
+                        <i data-lucide="palette" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-white mb-2">Harmonic Color Palettes</h3>
+                    <p class="text-sm text-zinc-400 leading-relaxed">
+                        Generate complementary, analogous, and triadic swatches on the fly or sample colors directly from reference moodboards.
+                    </p>
+                </div>
+
+                <!-- Feature 6 -->
+                <div class="p-6 rounded-2xl bg-studio-900/70 border border-zinc-800/80 hover:border-sky-500/40 transition-all group">
+                    <div class="w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 mb-5 group-hover:scale-110 transition-transform">
+                        <i data-lucide="grid" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-white mb-2">Perspective & Symmetry Guides</h3>
+                    <p class="text-sm text-zinc-400 leading-relaxed">
+                        Snap strokes effortlessly to 1-, 2-, and 3-point perspective grids, isometric lattices, or radial mandala symmetry axes.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. Community Showcase / Gallery -->
+    <section id="gallery" class="py-20 bg-studio-900/40 border-t border-zinc-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-12 gap-4">
+                <div>
+                    <span class="text-amber-400 font-semibold text-xs uppercase tracking-wider">Made in SketchFlow</span>
+                    <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2 tracking-tight">Community Showcase</h2>
+                </div>
+                <p class="text-sm text-zinc-400 max-w-md">
+                    Click <span class="text-white font-medium">"Remix in Studio"</span> on any artwork to load its base sketch directly into the live canvas above and paint over it!
+                </p>
+            </div>
+
+            <!-- Gallery Grid (6 Custom SVG Artworks) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                
+                <!-- Card 1: Neon Sunset Peaks -->
+                <div class="group relative rounded-2xl bg-studio-900 border border-zinc-800 overflow-hidden shadow-lg hover:border-coral-500/50 transition-all">
+                    <div class="aspect-[4/3] w-full bg-[#120d1d] relative overflow-hidden">
+                        <svg viewBox="0 0 400 300" class="w-full h-full object-cover">
+                            <defs>
+                                <linearGradient id="art1Sky" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#1e1b4b"/>
+                                    <stop offset="60%" stop-color="#be185d"/>
+                                    <stop offset="100%" stop-color="#f59e0b"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="400" height="300" fill="url(#art1Sky)"/>
+                            <circle cx="200" cy="155" r="58" fill="#fde047" opacity="0.9"/>
+                            <path d="M0 220 L95 115 L185 205 L275 95 L400 225 L400 300 L0 300 Z" fill="#18181b"/>
+                            <path d="M95 115 L130 165 L105 175 L80 150 Z" fill="#fb7185" opacity="0.6"/>
+                            <path d="M275 95 L315 155 L280 168 L255 135 Z" fill="#fbbf24" opacity="0.6"/>
+                            <path d="M0 245 Q200 215 400 250 L400 300 L0 300 Z" fill="#09090b"/>
+                        </svg>
+                        <!-- Hover Overlay -->
+                        <div class="absolute inset-0 bg-studio-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-4 backdrop-blur-xs">
+                            <button onclick="remixArtwork('sunset')" class="px-4 py-2.5 rounded-xl bg-coral-500 hover:bg-coral-400 text-white text-xs font-semibold flex items-center gap-2 shadow-xl transform translate-y-2 group-hover:translate-y-0 transition-all">
+                                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                                Remix in Studio
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold text-white">Synthwave Ridge</h3>
+                            <p class="text-xs text-zinc-400">by @elena_draws</p>
+                        </div>
+                        <span class="text-xs font-mono text-zinc-500 flex items-center gap-1"><i data-lucide="heart" class="w-3.5 h-3.5 text-coral-400 fill-coral-400"></i> 412</span>
+                    </div>
+                </div>
+
+                <!-- Card 2: Geometric Bauhaus Study -->
+                <div class="group relative rounded-2xl bg-studio-900 border border-zinc-800 overflow-hidden shadow-lg hover:border-indigo-500/50 transition-all">
+                    <div class="aspect-[4/3] w-full bg-[#faf9f6] relative overflow-hidden">
+                        <svg viewBox="0 0 400 300" class="w-full h-full object-cover">
+                            <rect width="400" height="300" fill="#faf9f6"/>
+                            <circle cx="150" cy="150" r="85" fill="#f43f5e"/>
+                            <rect x="180" y="65" width="130" height="170" rx="16" fill="#4f46e5" opacity="0.9"/>
+                            <polygon points="90,235 210,75 310,235" fill="#f59e0b" opacity="0.85"/>
+                            <circle cx="245" cy="150" r="32" fill="#faf9f6"/>
+                            <line x1="60" y1="60" x2="340" y2="240" stroke="#18181b" stroke-width="4" stroke-linecap="round"/>
+                        </svg>
+                        <div class="absolute inset-0 bg-studio-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-4 backdrop-blur-xs">
+                            <button onclick="remixArtwork('bauhaus')" class="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold flex items-center gap-2 shadow-xl transform translate-y-2 group-hover:translate-y-0 transition-all">
+                                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                                Remix in Studio
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold text-white">Bauhaus Kinetic No. 4</h3>
+                            <p class="text-xs text-zinc-400">by @marcus_vector</p>
+                        </div>
+                        <span class="text-xs font-mono text-zinc-500 flex items-center gap-1"><i data-lucide="heart" class="w-3.5 h-3.5 text-coral-400 fill-coral-400"></i> 289</span>
+                    </div>
+                </div>
+
+                <!-- Card 3: Cosmic Astronaut Doodle -->
+                <div class="group relative rounded-2xl bg-studio-900 border border-zinc-800 overflow-hidden shadow-lg hover:border-amber-500/50 transition-all">
+                    <div class="aspect-[4/3] w-full bg-[#0f172a] relative overflow-hidden">
+                        <svg viewBox="0 0 400 300" class="w-full h-full object-cover">
+                            <rect width="400" height="300" fill="#0f172a"/>
+                            <!-- Stars -->
+                            <circle cx="65" cy="55" r="2" fill="#fff"/>
+                            <circle cx="330" cy="45" r="2.5" fill="#fbbf24"/>
+                            <circle cx="350" cy="210" r="2" fill="#fff"/>
+                            <circle cx="80" cy="230" r="3" fill="#38bdf8"/>
+                            <!-- Planet Ring -->
+                            <ellipse cx="200" cy="150" rx="135" ry="38" transform="rotate(-18 200 150)" fill="none" stroke="#818cf8" stroke-width="6"/>
+                            <!-- Planet Body -->
+                            <circle cx="200" cy="150" r="62" fill="#f43f5e"/>
+                            <path d="M148 130 Q200 155 255 125" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+                            <path d="M145 168 Q205 190 250 165" fill="none" stroke="#fda4af" stroke-width="6" stroke-linecap="round"/>
+                            <!-- Front Ring Arc -->
+                            <path d="M72 192 A135 38 -18 0 0 328 108" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+                        </svg>
+                        <div class="absolute inset-0 bg-studio-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-4 backdrop-blur-xs">
+                            <button onclick="remixArtwork('planet')" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-semibold flex items-center gap-2 shadow-xl transform translate-y-2 group-hover:translate-y-0 transition-all">
+                                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                                Remix in Studio
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold text-white">Orbital Daydream</h3>
+                            <p class="text-xs text-zinc-400">by @sora_ink</p>
+                        </div>
+                        <span class="text-xs font-mono text-zinc-500 flex items-center gap-1"><i data-lucide="heart" class="w-3.5 h-3.5 text-coral-400 fill-coral-400"></i> 534</span>
+                    </div>
+                </div>
+
+                <!-- Card 4: Botanical Line Art -->
+                <div class="group relative rounded-2xl bg-studio-900 border border-zinc-800 overflow-hidden shadow-lg hover:border-emerald-500/50 transition-all">
+                    <div class="aspect-[4/3] w-full bg-[#131c18] relative overflow-hidden">
+                        <svg viewBox="0 0 400 300" class="w-full h-full object-cover">
+                            <rect width="400" height="300" fill="#131c18"/>
+                            <circle cx="200" cy="150" r="95" fill="#1e2e26"/>
+                            <path d="M200 265 C200 185 195 110 205 55" fill="none" stroke="#34d399" stroke-width="5" stroke-linecap="round"/>
+                            <path d="M200 205 C145 195 120 155 135 125 C165 135 190 165 200 205 Z" fill="#10b981"/>
+                            <path d="M200 165 C255 155 280 115 265 85 C235 95 210 125 200 165 Z" fill="#34d399"/>
+                            <path d="M201 120 C160 105 145 75 160 52 C182 65 195 92 201 120 Z" fill="#6ee7b7"/>
+                        </svg>
+                        <div class="absolute inset-0 bg-studio-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-4 backdrop-blur-xs">
+                            <button onclick="remixArtwork('botanical')" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold flex items-center gap-2 shadow-xl transform translate-y-2 group-hover:translate-y-0 transition-all">
+                                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                                Remix in Studio
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold text-white">Midnight Monstera</h3>
+                            <p class="text-xs text-zinc-400">by @kaia_botanica</p>
+                        </div>
+                        <span class="text-xs font-mono text-zinc-500 flex items-center gap-1"><i data-lucide="heart" class="w-3.5 h-3.5 text-coral-400 fill-coral-400"></i> 376</span>
+                    </div>
+                </div>
+
+                <!-- Card 5: Isometric Cyber Cube -->
+                <div class="group relative rounded-2xl bg-studio-900 border border-zinc-800 overflow-hidden shadow-lg hover:border-sky-500/50 transition-all">
+                    <div class="aspect-[4/3] w-full bg-[#0c1220] relative overflow-hidden">
+                        <svg viewBox="0 0 400 300" class="w-full h-full object-cover">
+                            <rect width="400" height="300" fill="#0c1220"/>
+                            <!-- Top Face -->
+                            <polygon points="200,65 290,115 200,165 110,115" fill="#38bdf8"/>
+                            <!-- Left Face -->
+                            <polygon points="110,115 200,165 200,255 110,205" fill="#4f46e5"/>
+                            <!-- Right Face -->
+                            <polygon points="290,115 200,165 200,255 290,205" fill="#1e1b4b"/>
+                            <!-- Accent Neon Lines -->
+                            <polyline points="110,115 200,165 290,115" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+                            <line x1="200" y1="165" x2="200" y2="255" stroke="#ffffff" stroke-width="2.5"/>
+                        </svg>
+                        <div class="absolute inset-0 bg-studio-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-4 backdrop-blur-xs">
+                            <button onclick="remixArtwork('cube')" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 text-xs font-semibold flex items-center gap-2 shadow-xl transform translate-y-2 group-hover:translate-y-0 transition-all">
+                                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                                Remix in Studio
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold text-white">Isometric Core</h3>
+                            <p class="text-xs text-zinc-400">by @devon_grid</p>
+                        </div>
+                        <span class="text-xs font-mono text-zinc-500 flex items-center gap-1"><i data-lucide="heart" class="w-3.5 h-3.5 text-coral-400 fill-coral-400"></i> 198</span>
+                    </div>
+                </div>
+
+                <!-- Card 6: Minimalist Portrait Sketch -->
+                <div class="group relative rounded-2xl bg-studio-900 border border-zinc-800 overflow-hidden shadow-lg hover:border-pink-500/50 transition-all">
+                    <div class="aspect-[4/3] w-full bg-[#1f161e] relative overflow-hidden">
+                        <svg viewBox="0 0 400 300" class="w-full h-full object-cover">
+                            <rect width="400" height="300" fill="#1f161e"/>
+                            <circle cx="220" cy="140" r="78" fill="#f43f5e" opacity="0.25"/>
+                            <!-- Continuous One-Line Face Contour -->
+                            <path d="M165 75 C140 120 145 185 185 215 C220 240 265 205 265 150 C265 100 225 65 185 80 C165 88 160 125 188 132 L175 162 L202 165" fill="none" stroke="#fda4af" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M178 188 Q200 202 222 186" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+                        </svg>
+                        <div class="absolute inset-0 bg-studio-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-4 backdrop-blur-xs">
+                            <button onclick="remixArtwork('contour')" class="px-4 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-400 text-white text-xs font-semibold flex items-center gap-2 shadow-xl transform translate-y-2 group-hover:translate-y-0 transition-all">
+                                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                                Remix in Studio
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-4 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold text-white">Single-Line Muse</h3>
+                            <p class="text-xs text-zinc-400">by @claire_lineart</p>
+                        </div>
+                        <span class="text-xs font-mono text-zinc-500 flex items-center gap-1"><i data-lucide="heart" class="w-3.5 h-3.5 text-coral-400 fill-coral-400"></i> 621</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- Simple Pricing Strip (Matches Navbar 'Plans' Link) -->
+    <section id="pricing" class="py-20 border-t border-zinc-800/80">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <span class="text-coral-400 font-semibold text-xs uppercase tracking-wider">Simple Plans</span>
+                <h2 class="text-3xl font-bold text-white mt-2">Start Free, Upgrade When You Scale</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Hobbyist Plan -->
+                <div class="p-8 rounded-2xl bg-studio-900 border border-zinc-800 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-xl font-bold text-white">Sketchbook Free</h3>
+                            <span class="px-3 py-1 rounded-full text-xs font-medium bg-zinc-800 text-zinc-300">Forever Free</span>
+                        </div>
+                        <div class="text-3xl font-extrabold text-white mb-4">$0 <span class="text-sm font-normal text-zinc-400">/ month</span></div>
+                        <p class="text-sm text-zinc-400 mb-6">Everything you need for daily sketching, ideation, and quick visual notes.</p>
+                        <ul class="space-y-3 text-sm text-zinc-300 mb-8">
+                            <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Unlimited local & 5 cloud canvases</li>
+                            <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> 25 core brushes & vector shapes</li>
+                            <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> PNG & SVG exports</li>
+                        </ul>
+                    </div>
+                    <a href="#sandbox" class="w-full py-3 rounded-xl text-center text-sm font-semibold bg-studio-800 hover:bg-studio-700 text-white border border-zinc-700 transition-colors">
+                        Start Sketching Free
+                    </a>
+                </div>
+
+                <!-- Pro Studio Plan -->
+                <div class="p-8 rounded-2xl bg-gradient-to-b from-studio-900 to-studio-950 border border-coral-500/50 shadow-xl shadow-coral-500/10 flex flex-col justify-between relative">
+                    <div class="absolute -top-3 right-6 px-3 py-0.5 rounded-full bg-gradient-to-r from-coral-500 to-amber-500 text-[11px] font-bold text-white uppercase tracking-wide">
+                        Most Popular
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-xl font-bold text-white">Studio Pro</h3>
+                            <span class="px-3 py-1 rounded-full text-xs font-medium bg-coral-500/10 text-coral-400">For Illustrators</span>
+                        </div>
+                        <div class="text-3xl font-extrabold text-white mb-4">$12 <span class="text-sm font-normal text-zinc-400">/ month</span></div>
+                        <p class="text-sm text-zinc-400 mb-6">Unlock custom brush engines, unlimited cloud sync, and live multiplayer sessions.</p>
+                        <ul class="space-y-3 text-sm text-zinc-300 mb-8">
+                            <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-coral-400"></i> Unlimited cloud projects & version history</li>
+                            <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-coral-400"></i> Custom ABR brush import & PSD export</li>
+                            <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-coral-400"></i> Real-time multiplayer canvas rooms</li>
+                        </ul>
+                    </div>
+                    <button onclick="showToast('Pro 14-day trial activated in sandbox mode!', 'success')" class="w-full py-3 rounded-xl text-center text-sm font-semibold bg-gradient-to-r from-coral-500 to-amber-500 hover:from-coral-400 hover:to-amber-400 text-white shadow-lg shadow-coral-500/20 transition-all">
+                        Try Pro 14 Days Free
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. Footer -->
+    <footer class="bg-studio-950 border-t border-zinc-800/90 pt-16 pb-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-zinc-800/80">
+                <!-- Brand Column -->
+                <div class="lg:col-span-2">
+                    <a href="#" class="flex items-center gap-2.5 mb-4">
+                        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-coral-500 to-indigo-500 flex items-center justify-center text-white">
+                            <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                        </div>
+                        <span class="font-bold text-lg text-white">SketchFlow</span>
+                    </a>
+                    <p class="text-sm text-zinc-400 max-w-sm mb-6 leading-relaxed">
+                        Empowering visual storytellers, concept artists, and designers with an instant, zero-friction digital canvas right inside the browser.
+                    </p>
+                    <div class="flex items-center gap-3">
+                        <a href="#sandbox" aria-label="Twitter" class="p-2.5 rounded-lg bg-studio-900 border border-zinc-800 text-zinc-400 hover:text-white transition-colors"><i data-lucide="twitter" class="w-4 h-4"></i></a>
+                        <a href="#sandbox" aria-label="GitHub" class="p-2.5 rounded-lg bg-studio-900 border border-zinc-800 text-zinc-400 hover:text-white transition-colors"><i data-lucide="github" class="w-4 h-4"></i></a>
+                        <a href="#sandbox" aria-label="Instagram" class="p-2.5 rounded-lg bg-studio-900 border border-zinc-800 text-zinc-400 hover:text-white transition-colors"><i data-lucide="instagram" class="w-4 h-4"></i></a>
+                    </div>
+                </div>
+
+                <!-- Product Links -->
+                <div>
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-4">Studio</h4>
+                    <ul class="space-y-2.5 text-sm text-zinc-400">
+                        <li><a href="#sandbox" class="hover:text-white transition-colors">Web Canvas</a></li>
+                        <li><a href="#features" class="hover:text-white transition-colors">Brush Engine</a></li>
+                        <li><a href="#gallery" class="hover:text-white transition-colors">Community Gallery</a></li>
+                        <li><a href="#pricing" class="hover:text-white transition-colors">Pricing & Plans</a></li>
+                    </ul>
+                </div>
+
+                <!-- Resources Links -->
+                <div>
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-4">Resources</h4>
+                    <ul class="space-y-2.5 text-sm text-zinc-400">
+                        <li><a href="#features" class="hover:text-white transition-colors">Keyboard Shortcuts</a></li>
+                        <li><a href="#gallery" class="hover:text-white transition-colors">Starter Templates</a></li>
+                        <li><a href="#features" class="hover:text-white transition-colors">Tablet Setup Guide</a></li>
+                        <li><a href="#pricing" class="hover:text-white transition-colors">Changelog v2.4</a></li>
+                    </ul>
+                </div>
+
+                <!-- Newsletter Signup -->
+                <div>
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-4">Brush Drops & Tips</h4>
+                    <p class="text-xs text-zinc-400 mb-3">Get monthly free brush packs and illustration tutorials.</p>
+                    <form id="newsletter-form" class="flex flex-col gap-2">
+                        <input type="email" id="newsletter-email" required placeholder="artist@studio.com" class="px-3.5 py-2.5 rounded-xl bg-studio-900 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-coral-500">
+                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-coral-500 hover:bg-coral-400 text-white text-xs font-semibold transition-colors">
+                            Subscribe
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+                <p>&copy; 2026 SketchFlow Studio Inc. All rights reserved.</p>
+                <div class="flex items-center gap-6">
+                    <a href="#" class="hover:text-zinc-300 transition-colors">Privacy Policy</a>
+                    <a href="#" class="hover:text-zinc-300 transition-colors">Terms of Service</a>
+                    <a href="#" class="hover:text-zinc-300 transition-colors">Status: All Systems Operational</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Interactive Studio & Page Logic -->
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // Toast Notification Helper (Replaces alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const accentClass = type === 'success' ? 'border-emerald-500/50 text-emerald-300' : 'border-coral-500/50 text-zinc-100';
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl bg-studio-900/95 backdrop-blur-md border ${accentClass} shadow-2xl text-xs font-medium transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : 'bg-coral-400'}"></span><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Mobile Navigation Toggle
+        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+        mobileMenuBtn.addEventListener('click', () => {
+            mobileMenu.classList.toggle('hidden');
+        });
+        mobileMenu.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+        });
+
+        // Newsletter Form Handler
+        document.getElementById('newsletter-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const emailInput = document.getElementById('newsletter-email');
+            if (emailInput.value.trim()) {
+                showToast(`Subscribed ${emailInput.value} to monthly brush drops!`, 'success');
+                emailInput.value = '';
+            }
+        });
+
+        // ==========================================
+        // INTERACTIVE HTML5 DRAWING CANVAS ENGINE
+        // ==========================================
+        const canvas = document.getElementById('drawing-canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const canvasWrapper = document.getElementById('canvas-wrapper');
+
+        // Studio State
+        const state = {
+            isDrawing: false,
+            tool: 'brush', // 'brush' | 'highlighter' | 'spray' | 'line' | 'rect' | 'eraser'
+            color: '#f43f5e',
+            size: 6,
+            opacity: 1,
+            bgMode: 'dark', // 'dark' | 'light' | 'dots'
+            startX: 0,
+            startY: 0,
+            lastX: 0,
+            lastY: 0,
+            snapshot: null,
+            history: [],
+            maxHistory: 25
+        };
+
+        // Responsive High-DPI Canvas Setup & Resize Handler
+        function resizeCanvas() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+
+            // Preserve existing drawing before resizing
+            let tempCanvas = null;
+            if (canvas.width > 0 && canvas.height > 0) {
+                tempCanvas = document.createElement('canvas');
+                tempCanvas.width = canvas.width;
+                tempCanvas.height = canvas.height;
+                tempCanvas.getContext('2d').drawImage(canvas, 0, 0);
+            }
+
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (tempCanvas) {
+                ctx.drawImage(tempCanvas, 0, 0, tempCanvas.width / dpr, tempCanvas.height / dpr);
+            }
+        }
+
+        // Save Undo History State
+        function saveHistory() {
+            if (state.history.length >= state.maxHistory) {
+                state.history.shift();
+            }
+            state.history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+            updateUndoButton();
+        }
+
+        function updateUndoButton() {
+            const undoBtn = document.getElementById('undo-btn');
+            undoBtn.disabled = state.history.length === 0;
+        }
+
+        function undoLastStroke() {
+            if (state.history.length === 0) return;
+            const previousState = state.history.pop();
+            ctx.putImageData(previousState, 0, 0);
+            updateUndoButton();
+            showToast('Undid last stroke');
+        }
+
+        // Get Pointer Coordinates Relative to Canvas
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: Math.round(clientX - rect.left),
+                y: Math.round(clientY - rect.top)
+            };
+        }
+
+        // Configure Stroke Styles Based on Selected Tool
+        function applyBrushSettings() {
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = state.size;
+
+            if (state.tool === 'eraser') {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.globalAlpha = 1;
+            } else if (state.tool === 'highlighter') {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.strokeStyle = state.color;
+                ctx.fillStyle = state.color;
+                ctx.globalAlpha = Math.min(state.opacity, 0.35);
+                ctx.lineWidth = Math.max(state.size * 2.2, 12);
+                ctx.lineCap = 'square';
+            } else {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.strokeStyle = state.color;
+                ctx.fillStyle = state.color;
+                ctx.globalAlpha = state.opacity;
+            }
+        }
+
+        // Airbrush Spray Helper
+        function drawSpray(x, y) {
+            const density = Math.max(15, state.size * 2);
+            const radius = state.size * 1.6;
+            ctx.fillStyle = state.color;
+            ctx.globalAlpha = state.opacity * 0.45;
+            ctx.globalCompositeOperation = 'source-over';
+
+            for (let i = 0; i < density; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.random() * radius;
+                const offsetX = Math.cos(angle) * r;
+                const offsetY = Math.sin(angle) * r;
+                ctx.fillRect(x + offsetX, y + offsetY, 1.5, 1.5);
+            }
+        }
+
+        // Start Drawing
+        function startStroke(e) {
+            if (e.type === 'mousedown' && e.button !== 0) return;
+            e.preventDefault();
+            saveHistory();
+
+            const pos = getPointerPos(e);
+            state.isDrawing = true;
+            state.startX = pos.x;
+            state.startY = pos.y;
+            state.lastX = pos.x;
+            state.lastY = pos.y;
+
+            if (state.tool === 'line' || state.tool === 'rect') {
+                state.snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            } else if (state.tool === 'spray') {
+                drawSpray(pos.x, pos.y);
+            } else {
+                applyBrushSettings();
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+                ctx.lineTo(pos.x + 0.1, pos.y + 0.1);
+                ctx.stroke();
+            }
+        }
+
+        // Move Pointer / Draw
+        function moveStroke(e) {
+            const pos = getPointerPos(e);
+            document.getElementById('cursor-coords').textContent = `X: ${pos.x}, Y: ${pos.y}`;
+
+            if (!state.isDrawing) return;
+            e.preventDefault();
+
+            if (state.tool === 'spray') {
+                drawSpray(pos.x, pos.y);
+            } else if (state.tool === 'line') {
+                ctx.putImageData(state.snapshot, 0, 0);
+                applyBrushSettings();
+                ctx.beginPath();
+                ctx.moveTo(state.startX, state.startY);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            } else if (state.tool === 'rect') {
+                ctx.putImageData(state.snapshot, 0, 0);
+                applyBrushSettings();
+                ctx.beginPath();
+                ctx.strokeRect(state.startX, state.startY, pos.x - state.startX, pos.y - state.startY);
+            } else {
+                applyBrushSettings();
+                ctx.beginPath();
+                ctx.moveTo(state.lastX, state.lastY);
+                // Quadratic midpoint smoothing for fluid ink lines
+                const midX = (state.lastX + pos.x) / 2;
+                const midY = (state.lastY + pos.y) / 2;
+                ctx.quadraticCurveTo(state.lastX, state.lastY, midX, midY);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            }
+
+            state.lastX = pos.x;
+            state.lastY = pos.y;
+        }
+
+        // End Drawing
+        function endStroke() {
+            if (!state.isDrawing) return;
+            state.isDrawing = false;
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1;
+        }
+
+        // Mouse & Touch Event Listeners
+        canvas.addEventListener('mousedown', startStroke);
+        canvas.addEventListener('mousemove', moveStroke);
+        window.addEventListener('mouseup', endStroke);
+
+        canvas.addEventListener('touchstart', startStroke, { passive: false });
+        canvas.addEventListener('touchmove', moveStroke, { passive: false });
+        window.addEventListener('touchend', endStroke);
+
+        // Keyboard Shortcut: Ctrl+Z / Cmd+Z for Undo
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                undoLastStroke();
+            }
+        });
+
+        // Tool Buttons Binding
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tool-btn').forEach(b => {
+                    b.classList.remove('active', 'bg-coral-500', 'text-white', 'shadow-sm');
+                    b.classList.add('text-zinc-400', 'hover:text-white', 'hover:bg-studio-800');
+                });
+                btn.classList.add('active', 'bg-coral-500', 'text-white', 'shadow-sm');
+                btn.classList.remove('text-zinc-400', 'hover:text-white', 'hover:bg-studio-800');
+
+                state.tool = btn.dataset.tool;
+                document.getElementById('active-tool-label').textContent = state.tool.toUpperCase();
+            });
+        });
+
+        // Color Swatches Binding
+        const swatches = document.querySelectorAll('.color-swatch');
+        const customColorPicker = document.getElementById('custom-color-picker');
+
+        function setActiveColor(hex, activeBtn = null) {
+            state.color = hex;
+            customColorPicker.value = hex;
+            swatches.forEach(s => s.classList.remove('ring-2', 'ring-offset-2', 'ring-offset-studio-900', 'ring-white', 'scale-110'));
+            if (activeBtn) {
+                activeBtn.classList.add('ring-2', 'ring-offset-2', 'ring-offset-studio-900', 'ring-white', 'scale-110');
+            }
+            // Automatically switch off eraser if user picks a color
+            if (state.tool === 'eraser') {
+                document.querySelector('[data-tool="brush"]').click();
+            }
+        }
+
+        swatches.forEach(swatch => {
+            swatch.addEventListener('click', () => {
+                setActiveColor(swatch.dataset.color, swatch);
+            });
+        });
+
+        customColorPicker.addEventListener('input', (e) => {
+            setActiveColor(e.target.value, null);
+        });
+
+        // Brush Size & Opacity Sliders
+        const sizeSlider = document.getElementById('brush-size');
+        const sizeVal = document.getElementById('brush-size-val');
+        sizeSlider.addEventListener('input', (e) => {
+            state.size = parseInt(e.target.value, 10);
+            sizeVal.textContent = `${state.size}px`;
+        });
+
+        const opacitySlider = document.getElementById('brush-opacity');
+        const opacityVal = document.getElementById('brush-opacity-val');
+        opacitySlider.addEventListener('input', (e) => {
+            state.opacity = parseInt(e.target.value, 10) / 100;
+            opacityVal.textContent = `${e.target.value}%`;
+        });
+
+        // Paper Background Toggle
+        function setPaperBackground(mode) {
+            state.bgMode = mode;
+            canvasWrapper.classList.remove('bg-paper-dark', 'bg-paper-light', 'bg-paper-dots');
+            if (mode === 'light') canvasWrapper.classList.add('bg-paper-light');
+            else if (mode === 'dots') canvasWrapper.classList.add('bg-paper-dots');
+            else canvasWrapper.classList.add('bg-paper-dark');
+
+            document.querySelectorAll('.bg-btn').forEach(btn => {
+                const isSelected = btn.dataset.bg === mode;
+                btn.classList.toggle('bg-studio-800', isSelected);
+                btn.classList.toggle('text-white', isSelected);
+                btn.classList.toggle('border', isSelected);
+                btn.classList.toggle('border-zinc-700', isSelected);
+                btn.classList.toggle('text-zinc-400', !isSelected);
+            });
+        }
+
+        document.querySelectorAll('.bg-btn').forEach(btn => {
+            btn.addEventListener('click', () => setPaperBackground(btn.dataset.bg));
+        });
+
+        // Undo, Clear & Download PNG Actions
+        document.getElementById('undo-btn').addEventListener('click', undoLastStroke);
+
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            saveHistory();
+            const dpr = window.devicePixelRatio || 1;
+            ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+            showToast('Canvas cleared');
+        });
+
+        document.getElementById('download-btn').addEventListener('click', () => {
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.width / dpr;
+            const h = canvas.height / dpr;
+
+            // Composite background color with user strokes for clean PNG export
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = canvas.width;
+            exportCanvas.height = canvas.height;
+            const eCtx = exportCanvas.getContext('2d');
+            eCtx.scale(dpr, dpr);
+
+            if (state.bgMode === 'light' || state.bgMode === 'dots') {
+                eCtx.fillStyle = '#faf9f6';
+                eCtx.fillRect(0, 0, w, h);
+                if (state.bgMode === 'dots') {
+                    eCtx.fillStyle = '#cbd5e1';
+                    for (let x = 10; x < w; x += 20) {
+                        for (let y = 10; y < h; y += 20) {
+                            eCtx.beginPath();
+                            eCtx.arc(x, y, 1.2, 0, Math.PI * 2);
+                            eCtx.fill();
+                        }
+                    }
+                }
+            } else {
+                eCtx.fillStyle = '#16161a';
+                eCtx.fillRect(0, 0, w, h);
+            }
+
+            eCtx.drawImage(canvas, 0, 0, w, h);
+
+            const link = document.createElement('a');
+            link.download = `sketchflow-artwork-${Date.now()}.png`;
+            link.href = exportCanvas.toDataURL('image/png');
+            link.click();
+            showToast('Artwork exported as PNG!', 'success');
+        });
+
+        // Initial Welcome Sketch on Load so the Sandbox Looks Alive Immediately
+        function drawInitialWelcomeSketch() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.width / dpr;
+            const h = canvas.height / dpr;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Decorative sweeping ribbon curve
+            const grad = ctx.createLinearGradient(cx - 160, cy, cx + 160, cy);
+            grad.addColorStop(0, '#f43f5e');
+            grad.addColorStop(0.5, '#f59e0b');
+            grad.addColorStop(1, '#6366f1');
+
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(cx - 150, cy + 25);
+            ctx.bezierCurveTo(cx - 80, cy - 85, cx + 60, cy + 85, cx + 150, cy - 25);
+            ctx.stroke();
+
+            // Subtle prompt text drawn on canvas
+            ctx.font = '500 14px Inter, sans-serif';
+            ctx.fillStyle = 'rgba(161, 161, 170, 0.65)';
+            ctx.textAlign = 'center';
+            ctx.fillText('Draw anywhere on this canvas — try the tools above!', cx, cy + 75);
+            ctx.restore();
+        }
+
+        // Gallery "Remix in Studio" Feature
+        window.remixArtwork = function(preset) {
+            document.getElementById('sandbox').scrollIntoView({ behavior: 'smooth' });
+            saveHistory();
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.width / dpr;
+            const h = canvas.height / dpr;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (preset === 'sunset') {
+                setPaperBackground('dark');
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.arc(cx, cy - 10, 65, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#f43f5e';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(cx - 180, cy + 70);
+                ctx.lineTo(cx - 75, cy - 35);
+                ctx.lineTo(cx + 15, cy + 55);
+                ctx.lineTo(cx + 95, cy - 50);
+                ctx.lineTo(cx + 190, cy + 70);
+                ctx.stroke();
+            } else if (preset === 'bauhaus') {
+                setPaperBackground('light');
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.arc(cx - 50, cy, 70, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#4f46e5';
+                ctx.lineWidth = 8;
+                ctx.strokeRect(cx - 10, cy - 75, 120, 150);
+            } else if (preset === 'planet') {
+                setPaperBackground('dark');
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 58, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, 130, 34, -0.28, 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (preset === 'botanical') {
+                setPaperBackground('dark');
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy + 110);
+                ctx.quadraticCurveTo(cx - 10, cy, cx + 10, cy - 100);
+                ctx.stroke();
+
+                ctx.fillStyle = '#10b981';
+                ctx.beginPath();
+                ctx.ellipse(cx - 45, cy + 10, 42, 20, -0.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(cx + 48, cy - 30, 42, 20, 0.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (preset === 'cube') {
+                setPaperBackground('dark');
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - 85);
+                ctx.lineTo(cx + 85, cy - 35);
+                ctx.lineTo(cx + 85, cy + 60);
+                ctx.lineTo(cx, cy + 110);
+                ctx.lineTo(cx - 85, cy + 60);
+                ctx.lineTo(cx - 85, cy - 35);
+                ctx.closePath();
+                ctx.moveTo(cx - 85, cy - 35);
+                ctx.lineTo(cx, cy + 15);
+                ctx.lineTo(cx + 85, cy - 35);
+                ctx.moveTo(cx, cy + 15);
+                ctx.lineTo(cx, cy + 110);
+                ctx.stroke();
+            } else {
+                setPaperBackground('dark');
+                ctx.strokeStyle = '#fda4af';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 75, 0.3, Math.PI * 1.85);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+            showToast(`Loaded "${preset}" base sketch into Studio!`, 'success');
+        };
+
+        // Initialize Canvas on Window Load & Resize
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            drawInitialWelcomeSketch();
+            updateUndoButton();
+        });
+
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(resizeCanvas, 100);
+        });
+    </script>
+</body>
+</html>
